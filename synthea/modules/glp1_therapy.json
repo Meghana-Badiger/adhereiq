@@ -1,0 +1,161 @@
+{
+  "name": "glp1_therapy",
+  "remarks": [
+    "AdhereIQ custom module: GLP-1 (semaglutide) start, titration, maintenance and discontinuation.",
+    "Version 2: age-dependent side-effect risk during titration; income-dependent cost risk during maintenance."
+  ],
+  "states": {
+    "Initial": {
+      "type": "Initial",
+      "direct_transition": "Wait_For_Eligibility"
+    },
+    "Wait_For_Eligibility": {
+      "type": "Guard",
+      "allow": {
+        "condition_type": "And",
+        "conditions": [
+          {
+            "condition_type": "Active Condition",
+            "codes": [
+              { "system": "SNOMED-CT", "code": "44054006", "display": "Diabetes mellitus type 2 (disorder)" }
+            ]
+          },
+          {
+            "condition_type": "Active Medication",
+            "codes": [
+              { "system": "RxNorm", "code": "860975", "display": "24 HR Metformin hydrochloride 500 MG Extended Release Oral Tablet" }
+            ]
+          },
+          { "condition_type": "Date", "operator": ">=", "year": 2018 }
+        ]
+      },
+      "direct_transition": "Decide_GLP1"
+    },
+    "Decide_GLP1": {
+      "type": "Simple",
+      "distributed_transition": [
+        { "distribution": 0.8, "transition": "GLP1_Start_Visit" },
+        { "distribution": 0.2, "transition": "Terminal" }
+      ]
+    },
+    "GLP1_Start_Visit": {
+      "type": "Encounter",
+      "encounter_class": "ambulatory",
+      "reason": "diabetes_stage",
+      "codes": [
+        { "system": "SNOMED-CT", "code": "390906007", "display": "Follow-up encounter (procedure)" }
+      ],
+      "direct_transition": "Prescribe_Starter_Pen"
+    },
+    "Prescribe_Starter_Pen": {
+      "type": "MedicationOrder",
+      "codes": [
+        { "system": "RxNorm", "code": "2619154", "display": "0.25 MG, 0.5 MG Dose 3 ML semaglutide 0.68 MG/ML Pen Injector [Ozempic]" }
+      ],
+      "reason": "diabetes_stage",
+      "chronic": true,
+      "assign_to_attribute": "glp1_med",
+      "direct_transition": "End_Start_Visit"
+    },
+    "End_Start_Visit": {
+      "type": "EncounterEnd",
+      "direct_transition": "Titration_Period"
+    },
+    "Titration_Period": {
+      "type": "Delay",
+      "exact": { "quantity": 8, "unit": "weeks" },
+      "direct_transition": "Titration_Outcome"
+    },
+    "Titration_Outcome": {
+      "type": "Simple",
+      "complex_transition": [
+        {
+          "condition": { "condition_type": "Age", "operator": ">=", "quantity": 65, "unit": "years" },
+          "distributions": [
+            { "distribution": 0.35, "transition": "Stop_Side_Effects" },
+            { "distribution": 0.65, "transition": "Maintenance_Visit" }
+          ]
+        },
+        {
+          "distributions": [
+            { "distribution": 0.2, "transition": "Stop_Side_Effects" },
+            { "distribution": 0.8, "transition": "Maintenance_Visit" }
+          ]
+        }
+      ]
+    },
+    "Maintenance_Visit": {
+      "type": "Encounter",
+      "encounter_class": "ambulatory",
+      "reason": "diabetes_stage",
+      "codes": [
+        { "system": "SNOMED-CT", "code": "390906007", "display": "Follow-up encounter (procedure)" }
+      ],
+      "direct_transition": "End_Starter_Pen"
+    },
+    "End_Starter_Pen": {
+      "type": "MedicationEnd",
+      "referenced_by_attribute": "glp1_med",
+      "direct_transition": "Prescribe_Maintenance_Pen"
+    },
+    "Prescribe_Maintenance_Pen": {
+      "type": "MedicationOrder",
+      "codes": [
+        { "system": "RxNorm", "code": "2398842", "display": "3 ML semaglutide 1.34 MG/ML Pen Injector [Ozempic]" }
+      ],
+      "reason": "diabetes_stage",
+      "chronic": true,
+      "assign_to_attribute": "glp1_med",
+      "direct_transition": "End_Maintenance_Visit"
+    },
+    "End_Maintenance_Visit": {
+      "type": "EncounterEnd",
+      "direct_transition": "Maintenance_Period"
+    },
+    "Maintenance_Period": {
+      "type": "Delay",
+      "exact": { "quantity": 3, "unit": "months" },
+      "direct_transition": "Maintenance_Outcome"
+    },
+    "Maintenance_Outcome": {
+      "type": "Simple",
+      "complex_transition": [
+        {
+          "condition": { "condition_type": "Attribute", "attribute": "income", "operator": "<=", "value": 40000 },
+          "distributions": [
+            { "distribution": 0.12, "transition": "Stop_Cost" },
+            { "distribution": 0.03, "transition": "Stop_Side_Effects" },
+            { "distribution": 0.85, "transition": "Maintenance_Period" }
+          ]
+        },
+        {
+          "distributions": [
+            { "distribution": 0.04, "transition": "Stop_Cost" },
+            { "distribution": 0.03, "transition": "Stop_Side_Effects" },
+            { "distribution": 0.93, "transition": "Maintenance_Period" }
+          ]
+        }
+      ]
+    },
+    "Stop_Side_Effects": {
+      "type": "SetAttribute",
+      "attribute": "glp1_stop_reason",
+      "value": "side_effects",
+      "direct_transition": "End_GLP1"
+    },
+    "Stop_Cost": {
+      "type": "SetAttribute",
+      "attribute": "glp1_stop_reason",
+      "value": "cost",
+      "direct_transition": "End_GLP1"
+    },
+    "End_GLP1": {
+      "type": "MedicationEnd",
+      "referenced_by_attribute": "glp1_med",
+      "direct_transition": "Terminal"
+    },
+    "Terminal": {
+      "type": "Terminal"
+    }
+  }
+}

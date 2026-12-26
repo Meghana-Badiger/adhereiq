@@ -221,3 +221,32 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---------------------------------------------------------------
+# AdhereIQ project-specific rules
+# ---------------------------------------------------------------
+
+# Editor settings (personal, not part of the project)
+.vscode/
+
+# Secrets: ignore every .env variant, but keep the placeholder template
+.env.*
+!.env.example
+
+# Generated data (reproducible from code, too large for Git)
+output/
+*.parquet
+*.duckdb
+*.duckdb.wal
+
+# Exception: small snapshots the public Streamlit app reads
+!app/data/*.parquet
+
+# Databricks Asset Bundles local state
+.databricks/
+
+# dbt (target/ is already ignored above)
+dbt_packages/
+
+# Local MLflow runs
+mlruns/

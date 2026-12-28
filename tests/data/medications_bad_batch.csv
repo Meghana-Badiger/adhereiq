@@ -1,0 +1,6 @@
+START,STOP,PATIENT,PAYER,ENCOUNTER,CODE,DESCRIPTION,BASE_COST,PAYER_COVERAGE,DISPENSES,TOTALCOST,REASONCODE,REASONDESCRIPTION
+2020-01-01T00:00:00Z,2020-02-01T00:00:00Z,,test-payer,test-enc-1,860975,TEST ROW - missing patient,1.00,0.00,1,1.00,,
+not-a-date,2020-02-01T00:00:00Z,test-patient-1,test-payer,test-enc-2,860975,TEST ROW - unparseable start date,1.00,0.00,1,1.00,,
+2020-03-01T00:00:00Z,2020-01-15T00:00:00Z,test-patient-1,test-payer,test-enc-3,860975,TEST ROW - stop 46 days before start,1.00,0.00,1,1.00,,
+2020-01-01T00:00:00Z,2020-02-01T00:00:00Z,test-patient-1,test-payer,test-enc-4,860975,TEST ROW - negative dispenses,1.00,0.00,-2,1.00,,
+2020-01-01T00:00:00Z,2020-02-01T00:00:00Z,test-patient-1,test-payer,test-enc-5,,TEST ROW - missing drug code,1.00,0.00,1,1.00,,

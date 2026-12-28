@@ -36,6 +36,8 @@ models:
       +schema: intermediate      # gold_intermediate
     marts:
       +materialized: table       # Gold: physical Delta tables for BI / ML
+      omop:
+        +schema: omop            # OMOP CDM tables in schema gold_omop
 
 # Project variables: business rules kept in config, not hard-coded in SQL
 vars:

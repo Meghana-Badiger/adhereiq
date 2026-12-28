@@ -1,0 +1,54 @@
+version: 2
+
+# OMOP CDM v5.4-style tables. Source codes are kept in *_source_value columns.
+# *_concept_id = 0 means "not mapped": mapping requires the OHDSI Athena vocabularies (future step).
+models:
+  - name: person
+    columns:
+      - name: person_id
+        data_tests: [unique, not_null]
+      - name: gender_concept_id
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [8507, 8532, 0]
+  - name: observation_period
+    columns:
+      - name: person_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: ref('person'), field: person_id}
+  - name: visit_occurrence
+    columns:
+      - name: visit_occurrence_id
+        data_tests: [unique, not_null]
+      - name: person_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('person'), field: person_id}
+  - name: condition_occurrence
+    columns:
+      - name: condition_occurrence_id
+        data_tests: [unique, not_null]
+      - name: person_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('person'), field: person_id}
+  - name: drug_exposure
+    columns:
+      - name: drug_exposure_id
+        data_tests: [unique, not_null]
+      - name: person_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('person'), field: person_id}
+  - name: drug_era
+    columns:
+      - name: drug_era_id
+        data_tests: [unique, not_null]
+      - name: person_id
+        data_tests:
+          - relationships:
+              arguments: {to: ref('person'), field: person_id}

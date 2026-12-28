@@ -1,0 +1,20 @@
+version: 2
+
+# Generic data tests run with `dbt test` (or `dbt build`).
+models:
+  - name: stg_patients
+    columns:
+      - name: patient_id
+        data_tests: [unique, not_null]        # primary key check
+
+  - name: stg_medications
+    columns:
+      - name: medication_id
+        data_tests: [unique, not_null]        # surrogate key must be unique
+      - name: patient_id
+        data_tests:
+          - not_null
+          - relationships:                     # foreign key check: every prescription has a known patient
+              arguments:
+                to: ref('stg_patients')
+                field: patient_id

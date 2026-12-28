@@ -1,0 +1,14 @@
+version: 2
+
+# Sources = tables dbt did NOT build (here: the Silver layer from the Lakeflow pipeline).
+# Models refer to them with {{ source('silver', '<table>') }} so lineage starts at Silver.
+sources:
+  - name: silver
+    database: adhereiq          # Unity Catalog catalog
+    schema: silver
+    tables:
+      - name: patients
+      - name: medications
+      - name: encounters
+      - name: conditions
+      - name: observations

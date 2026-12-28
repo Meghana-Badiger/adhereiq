@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: int_drug_episodes
+    description: "One row per continuous therapy episode (patient x drug group), built with gaps-and-islands."
+    columns:
+      - name: episode_id
+        description: "Surrogate key: md5(patient_id | drug_group | episode_number)."
+        data_tests: [unique, not_null]
+      - name: patient_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_patients')
+                field: patient_id

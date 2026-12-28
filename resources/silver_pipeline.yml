@@ -1,0 +1,12 @@
+# Silver layer: Lakeflow Declarative Pipeline (the same pipeline you built in the UI, now defined as code).
+resources:
+  pipelines:
+    adhereiq_silver:
+      name: adhereiq_silver
+      catalog: ${var.catalog}
+      schema: silver                         # default schema for tables this pipeline creates
+      serverless: true
+      continuous: false                      # triggered mode: run, then stop
+      libraries:
+        - glob:
+            include: ../src/silver/transformations/**   # every file in transformations/ is pipeline code

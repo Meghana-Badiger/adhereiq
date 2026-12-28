@@ -1,0 +1,29 @@
+# Databricks Asset Bundle: declares AdhereIQ's jobs and pipelines as code.
+# Deploy with:  databricks bundle deploy --profile adhereiq
+bundle:
+  name: adhereiq
+
+include:
+  - resources/*.yml                 # job and pipeline definitions live in resources/
+
+variables:                          # values reused across resources; can differ per target
+  catalog:
+    description: Unity Catalog catalog for all layers
+    default: adhereiq
+  warehouse_id:
+    description: SQL warehouse used by the dbt task
+    default: 3dddefe07383c52f
+
+sync:
+  exclude:                          # files not needed in the workspace copy
+    - "*.md"
+    - "logs/**"
+    - "scripts/**"
+    - "synthea/**"
+
+targets:
+  dev:
+    mode: development               # prefixes resource names with [dev <user>], pauses schedules
+    default: true
+    workspace:
+      host: https://dbc-a76f3349-2cef.cloud.databricks.com

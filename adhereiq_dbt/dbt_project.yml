@@ -41,3 +41,8 @@ models:
 vars:
   episode_gap_days: 30            # grace period: gaps up to 30 days stay in the same episode
   data_cutoff_date: '2026-12-26'  # end of the synthetic data; used for ongoing prescriptions
+  days_supply: 28                 # one Ozempic pen = 4 weekly doses = 28 days
+  late_fill_base_pct: 10          # baseline % chance a refill is late (simulation)
+  pdc_window_days: 365            # PDC measurement window from index date
+  adherence_threshold: 0.8        # PDC >= 80% = adherent (industry standard)
+  death_stop_window_days: 7       # therapy ending within 7 days of death = death-related (censored), not a dropout

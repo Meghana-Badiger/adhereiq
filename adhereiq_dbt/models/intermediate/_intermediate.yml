@@ -14,3 +14,18 @@ models:
               arguments:
                 to: ref('stg_patients')
                 field: patient_id
+
+  - name: int_pharmacy_fills
+    description: "One row per SIMULATED pharmacy fill (28-day semaglutide pen) derived from episodes, with deterministic rule-based late refills (is_simulated = true)."
+    columns:
+      - name: fill_id
+        data_tests: [unique, not_null]
+      - name: episode_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_drug_episodes')
+                field: episode_id
+      - name: delay_days
+        data_tests: [not_null]

@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: mart_patient_pdc
+    description: "Gold: PDC (Proportion of Days Covered) per semaglutide patient over the first 365 days of therapy (shorter if death or data cutoff). Adherent = PDC >= 0.8."
+    columns:
+      - name: episode_id
+        data_tests: [unique, not_null]
+      - name: patient_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_patients')
+                field: patient_id
+      - name: pdc
+        description: "days_covered / window_days, between 0 and 1."
+        data_tests: [not_null]
+
+  - name: mart_patient_persistence
+    description: "Gold: 365-day persistence per semaglutide patient-episode, with censoring at death / data cutoff. discontinued_365 is the ML target; use only rows where label_observable = true."
+    columns:
+      - name: episode_id
+        data_tests: [unique, not_null]
+      - name: patient_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_patients')
+                field: patient_id
+      - name: outcome_365
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['discontinued', 'persisted', 'censored_death', 'censored_cutoff']

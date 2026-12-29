@@ -35,3 +35,21 @@ models:
           - accepted_values:
               arguments:
                 values: ['discontinued', 'persisted', 'censored_death', 'censored_cutoff']
+
+  - name: mart_ml_training
+    description: "Gold: ML training set. Point-in-time features (as of index_date) + label (1 = discontinued within 365 days). Censored patients excluded. Keep index_date for time-based train/test split."
+    columns:
+      - name: episode_id
+        data_tests: [unique, not_null]
+      - name: label
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+
+  - name: feat_patient_baseline
+    description: "Unity Catalog feature table (PRIMARY KEY episode_id). Point-in-time baseline features as of index_date. Contains NO label."
+    columns:
+      - name: episode_id
+        data_tests: [unique, not_null]

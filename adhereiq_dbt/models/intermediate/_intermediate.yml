@@ -29,3 +29,11 @@ models:
                 field: episode_id
       - name: delay_days
         data_tests: [not_null]
+
+  - name: int_baseline_features
+    description: "ML features per semaglutide patient, point-in-time as of the index date (therapy start). Only events strictly before index_date are used."
+    columns:
+      - name: episode_id
+        data_tests: [unique, not_null]
+      - name: age_at_index
+        data_tests: [not_null]

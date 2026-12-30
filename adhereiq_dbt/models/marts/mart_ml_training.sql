@@ -9,3 +9,6 @@ from {{ ref('int_baseline_features') }} f
 join {{ ref('mart_patient_persistence') }} p
   on f.episode_id = p.episode_id
 where p.label_observable                                     -- exclude censored patients
+  -- Minimum follow-up eligibility: only patients who COULD be followed a full year.
+  -- Without this, recent starters keep only their early stoppers (censoring bias).
+  and f.index_date <= date_sub(cast('{{ var("data_cutoff_date") }}' as date), {{ var("pdc_window_days") }} - 1)

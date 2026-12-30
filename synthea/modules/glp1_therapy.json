@@ -2,7 +2,9 @@
   "name": "glp1_therapy",
   "remarks": [
     "AdhereIQ custom module: GLP-1 (semaglutide) start, titration, maintenance and discontinuation.",
-    "Version 2: age-dependent side-effect risk during titration; income-dependent cost risk during maintenance."
+    "Version 3: multi-factor risk points computed at therapy start (age 65+, income <= 40k, BMI >= 35,",
+    "HbA1c >= 8, social isolation, on insulin). Stop probabilities rise with risk points.",
+    "Parameters are illustrative, inspired by drivers reported in real-world GLP-1 persistence studies; data is synthetic."
   ],
   "states": {
     "Initial": {
@@ -17,16 +19,28 @@
           {
             "condition_type": "Active Condition",
             "codes": [
-              { "system": "SNOMED-CT", "code": "44054006", "display": "Diabetes mellitus type 2 (disorder)" }
+              {
+                "system": "SNOMED-CT",
+                "code": "44054006",
+                "display": "Diabetes mellitus type 2 (disorder)"
+              }
             ]
           },
           {
             "condition_type": "Active Medication",
             "codes": [
-              { "system": "RxNorm", "code": "860975", "display": "24 HR Metformin hydrochloride 500 MG Extended Release Oral Tablet" }
+              {
+                "system": "RxNorm",
+                "code": "860975",
+                "display": "24 HR Metformin hydrochloride 500 MG Extended Release Oral Tablet"
+              }
             ]
           },
-          { "condition_type": "Date", "operator": ">=", "year": 2018 }
+          {
+            "condition_type": "Date",
+            "operator": ">=",
+            "year": 2018
+          }
         ]
       },
       "direct_transition": "Decide_GLP1"
@@ -34,8 +48,14 @@
     "Decide_GLP1": {
       "type": "Simple",
       "distributed_transition": [
-        { "distribution": 0.8, "transition": "GLP1_Start_Visit" },
-        { "distribution": 0.2, "transition": "Terminal" }
+        {
+          "distribution": 0.8,
+          "transition": "Init_Risk"
+        },
+        {
+          "distribution": 0.2,
+          "transition": "Terminal"
+        }
       ]
     },
     "GLP1_Start_Visit": {
@@ -43,14 +63,22 @@
       "encounter_class": "ambulatory",
       "reason": "diabetes_stage",
       "codes": [
-        { "system": "SNOMED-CT", "code": "390906007", "display": "Follow-up encounter (procedure)" }
+        {
+          "system": "SNOMED-CT",
+          "code": "390906007",
+          "display": "Follow-up encounter (procedure)"
+        }
       ],
       "direct_transition": "Prescribe_Starter_Pen"
     },
     "Prescribe_Starter_Pen": {
       "type": "MedicationOrder",
       "codes": [
-        { "system": "RxNorm", "code": "2619154", "display": "0.25 MG, 0.5 MG Dose 3 ML semaglutide 0.68 MG/ML Pen Injector [Ozempic]" }
+        {
+          "system": "RxNorm",
+          "code": "2619154",
+          "display": "0.25 MG, 0.5 MG Dose 3 ML semaglutide 0.68 MG/ML Pen Injector [Ozempic]"
+        }
       ],
       "reason": "diabetes_stage",
       "chronic": true,
@@ -63,23 +91,79 @@
     },
     "Titration_Period": {
       "type": "Delay",
-      "exact": { "quantity": 8, "unit": "weeks" },
+      "exact": {
+        "quantity": 8,
+        "unit": "weeks"
+      },
       "direct_transition": "Titration_Outcome"
     },
     "Titration_Outcome": {
       "type": "Simple",
       "complex_transition": [
         {
-          "condition": { "condition_type": "Age", "operator": ">=", "quantity": 65, "unit": "years" },
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "glp1_risk",
+            "operator": "==",
+            "value": 0
+          },
           "distributions": [
-            { "distribution": 0.35, "transition": "Stop_Side_Effects" },
-            { "distribution": 0.65, "transition": "Maintenance_Visit" }
+            {
+              "distribution": 0.08,
+              "transition": "Stop_Side_Effects"
+            },
+            {
+              "distribution": 0.92,
+              "transition": "Maintenance_Visit"
+            }
+          ]
+        },
+        {
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "glp1_risk",
+            "operator": "==",
+            "value": 1
+          },
+          "distributions": [
+            {
+              "distribution": 0.18,
+              "transition": "Stop_Side_Effects"
+            },
+            {
+              "distribution": 0.82,
+              "transition": "Maintenance_Visit"
+            }
+          ]
+        },
+        {
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "glp1_risk",
+            "operator": "==",
+            "value": 2
+          },
+          "distributions": [
+            {
+              "distribution": 0.32,
+              "transition": "Stop_Side_Effects"
+            },
+            {
+              "distribution": 0.68,
+              "transition": "Maintenance_Visit"
+            }
           ]
         },
         {
           "distributions": [
-            { "distribution": 0.2, "transition": "Stop_Side_Effects" },
-            { "distribution": 0.8, "transition": "Maintenance_Visit" }
+            {
+              "distribution": 0.5,
+              "transition": "Stop_Side_Effects"
+            },
+            {
+              "distribution": 0.5,
+              "transition": "Maintenance_Visit"
+            }
           ]
         }
       ]
@@ -89,7 +173,11 @@
       "encounter_class": "ambulatory",
       "reason": "diabetes_stage",
       "codes": [
-        { "system": "SNOMED-CT", "code": "390906007", "display": "Follow-up encounter (procedure)" }
+        {
+          "system": "SNOMED-CT",
+          "code": "390906007",
+          "display": "Follow-up encounter (procedure)"
+        }
       ],
       "direct_transition": "End_Starter_Pen"
     },
@@ -101,7 +189,11 @@
     "Prescribe_Maintenance_Pen": {
       "type": "MedicationOrder",
       "codes": [
-        { "system": "RxNorm", "code": "2398842", "display": "3 ML semaglutide 1.34 MG/ML Pen Injector [Ozempic]" }
+        {
+          "system": "RxNorm",
+          "code": "2398842",
+          "display": "3 ML semaglutide 1.34 MG/ML Pen Injector [Ozempic]"
+        }
       ],
       "reason": "diabetes_stage",
       "chronic": true,
@@ -114,25 +206,79 @@
     },
     "Maintenance_Period": {
       "type": "Delay",
-      "exact": { "quantity": 3, "unit": "months" },
+      "exact": {
+        "quantity": 3,
+        "unit": "months"
+      },
       "direct_transition": "Maintenance_Outcome"
     },
     "Maintenance_Outcome": {
       "type": "Simple",
       "complex_transition": [
         {
-          "condition": { "condition_type": "Attribute", "attribute": "income", "operator": "<=", "value": 40000 },
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "glp1_risk",
+            "operator": "==",
+            "value": 0
+          },
           "distributions": [
-            { "distribution": 0.12, "transition": "Stop_Cost" },
-            { "distribution": 0.03, "transition": "Stop_Side_Effects" },
-            { "distribution": 0.85, "transition": "Maintenance_Period" }
+            {
+              "distribution": 0.02,
+              "transition": "Stop_Maintenance"
+            },
+            {
+              "distribution": 0.98,
+              "transition": "Maintenance_Period"
+            }
+          ]
+        },
+        {
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "glp1_risk",
+            "operator": "==",
+            "value": 1
+          },
+          "distributions": [
+            {
+              "distribution": 0.05,
+              "transition": "Stop_Maintenance"
+            },
+            {
+              "distribution": 0.95,
+              "transition": "Maintenance_Period"
+            }
+          ]
+        },
+        {
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "glp1_risk",
+            "operator": "==",
+            "value": 2
+          },
+          "distributions": [
+            {
+              "distribution": 0.09,
+              "transition": "Stop_Maintenance"
+            },
+            {
+              "distribution": 0.91,
+              "transition": "Maintenance_Period"
+            }
           ]
         },
         {
           "distributions": [
-            { "distribution": 0.04, "transition": "Stop_Cost" },
-            { "distribution": 0.03, "transition": "Stop_Side_Effects" },
-            { "distribution": 0.93, "transition": "Maintenance_Period" }
+            {
+              "distribution": 0.15,
+              "transition": "Stop_Maintenance"
+            },
+            {
+              "distribution": 0.85,
+              "transition": "Maintenance_Period"
+            }
           ]
         }
       ]
@@ -143,12 +289,6 @@
       "value": "side_effects",
       "direct_transition": "End_GLP1"
     },
-    "Stop_Cost": {
-      "type": "SetAttribute",
-      "attribute": "glp1_stop_reason",
-      "value": "cost",
-      "direct_transition": "End_GLP1"
-    },
     "End_GLP1": {
       "type": "MedicationEnd",
       "referenced_by_attribute": "glp1_med",
@@ -156,6 +296,176 @@
     },
     "Terminal": {
       "type": "Terminal"
+    },
+    "Init_Risk": {
+      "type": "SetAttribute",
+      "attribute": "glp1_risk",
+      "value": 0,
+      "direct_transition": "Check_Age"
+    },
+    "Check_Age": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "condition": {
+            "condition_type": "Age",
+            "operator": ">=",
+            "quantity": 65,
+            "unit": "years"
+          },
+          "transition": "Risk_Age"
+        },
+        {
+          "transition": "Check_Income"
+        }
+      ]
+    },
+    "Risk_Age": {
+      "type": "Counter",
+      "attribute": "glp1_risk",
+      "action": "increment",
+      "direct_transition": "Check_Income"
+    },
+    "Check_Income": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "condition": {
+            "condition_type": "Attribute",
+            "attribute": "income",
+            "operator": "<=",
+            "value": 40000
+          },
+          "transition": "Risk_Income"
+        },
+        {
+          "transition": "Check_BMI"
+        }
+      ]
+    },
+    "Risk_Income": {
+      "type": "Counter",
+      "attribute": "glp1_risk",
+      "action": "increment",
+      "direct_transition": "Check_BMI"
+    },
+    "Check_BMI": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "condition": {
+            "condition_type": "Observation",
+            "codes": [
+              {
+                "system": "LOINC",
+                "code": "39156-5",
+                "display": "Body mass index (BMI) [Ratio]"
+              }
+            ],
+            "operator": ">=",
+            "value": 35
+          },
+          "transition": "Risk_BMI"
+        },
+        {
+          "transition": "Check_HbA1c"
+        }
+      ]
+    },
+    "Risk_BMI": {
+      "type": "Counter",
+      "attribute": "glp1_risk",
+      "action": "increment",
+      "direct_transition": "Check_HbA1c"
+    },
+    "Check_HbA1c": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "condition": {
+            "condition_type": "Observation",
+            "codes": [
+              {
+                "system": "LOINC",
+                "code": "4548-4",
+                "display": "Hemoglobin A1c/Hemoglobin.total in Blood"
+              }
+            ],
+            "operator": ">=",
+            "value": 8
+          },
+          "transition": "Risk_HbA1c"
+        },
+        {
+          "transition": "Check_Isolation"
+        }
+      ]
+    },
+    "Risk_HbA1c": {
+      "type": "Counter",
+      "attribute": "glp1_risk",
+      "action": "increment",
+      "direct_transition": "Check_Isolation"
+    },
+    "Check_Isolation": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "condition": {
+            "condition_type": "Active Condition",
+            "codes": [
+              {
+                "system": "SNOMED-CT",
+                "code": "422650009",
+                "display": "Social isolation (finding)"
+              }
+            ]
+          },
+          "transition": "Risk_Isolation"
+        },
+        {
+          "transition": "Check_Insulin"
+        }
+      ]
+    },
+    "Risk_Isolation": {
+      "type": "Counter",
+      "attribute": "glp1_risk",
+      "action": "increment",
+      "direct_transition": "Check_Insulin"
+    },
+    "Check_Insulin": {
+      "type": "Simple",
+      "conditional_transition": [
+        {
+          "condition": {
+            "condition_type": "Active Medication",
+            "codes": [
+              {
+                "system": "RxNorm",
+                "code": "106892",
+                "display": "insulin isophane  human 70 UNT/ML / insulin  regular  human 30 UNT/ML Injectable Suspension [Humulin]"
+              }
+            ]
+          },
+          "transition": "Risk_Insulin"
+        },
+        {
+          "transition": "GLP1_Start_Visit"
+        }
+      ]
+    },
+    "Risk_Insulin": {
+      "type": "Counter",
+      "attribute": "glp1_risk",
+      "action": "increment",
+      "direct_transition": "GLP1_Start_Visit"
+    },
+    "Stop_Maintenance": {
+      "type": "SetAttribute",
+      "attribute": "glp1_stop_reason",
+      "value": "maintenance_dropout",
+      "direct_transition": "End_GLP1"
     }
   }
 }

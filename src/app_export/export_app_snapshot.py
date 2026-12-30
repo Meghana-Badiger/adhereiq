@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # Export app snapshot
 # MAGIC Builds ONE wide, read-only cohort table from Gold (features + PDC + persistence + ML risk)
@@ -41,7 +45,8 @@ cohort = spark.sql("""
     LEFT JOIN adhereiq.gold.patient_risk_scores      r   ON r.episode_id   = f.episode_id
 """)
 
-pdf = cohort.toPandas()                            # ~1,200 rows: small enough for one file
+pdf = cohort.toPandas()  
+pdf.attrs = {}                            # ~1,200 rows: small enough for one file
 pdf.to_parquet(EXPORT_PATH, index=False)          # write straight into the UC volume
 print(f"Exported {len(pdf)} rows, {len(pdf.columns)} columns -> {EXPORT_PATH}")
 display(cohort.limit(5))

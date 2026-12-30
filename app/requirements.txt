@@ -1,0 +1,10 @@
+# Python packages for the AdhereIQ app + AI cohort builder (also used by Streamlit Community Cloud)
+google-genai>=1.0        # Gemini API SDK
+duckdb>=1.0              # in-process SQL over the Parquet snapshot
+sqlglot>=25.0            # SQL parser used for guardrails
+pandas>=2.0
+pyarrow>=15.0            # Parquet support
+numpy>=1.26              # vector maths for embeddings (RAG)
+python-dotenv>=1.0       # load GEMINI_API_KEY from .env locally
+streamlit>=1.35          # web app (Phase 9)
+pytest>=8.0              # unit tests

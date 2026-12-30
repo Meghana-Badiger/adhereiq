@@ -1,0 +1,92 @@
+# Data dictionary for the AI cohort builder.
+# One table (the app snapshot). Each column: type, plain-English meaning, allowed values, synonyms.
+# Used for (1) grounding the LLM prompt and (2) RAG retrieval of relevant columns.
+table: patients
+description: >
+  One row per synthetic patient who started semaglutide (Ozempic, a GLP-1 drug) for type 2 diabetes.
+  Features are measured BEFORE therapy start. Outcomes cover the first 365 days. All data is synthetic.
+columns:
+  - name: patient_id
+    type: VARCHAR
+    description: Unique synthetic patient identifier.
+  - name: therapy_start_date
+    type: DATE
+    description: Date the patient started semaglutide (index date).
+    synonyms: [start date, index date, started on]
+  - name: age
+    type: INTEGER
+    description: Age in years at therapy start.
+    synonyms: [years old, elderly (age >= 65), older adults]
+  - name: gender
+    type: VARCHAR
+    description: Sex of the patient.
+    values: ['F', 'M']
+    synonyms: [women = 'F', female = 'F', men = 'M', male = 'M']
+  - name: income
+    type: INTEGER
+    description: Annual household income in US dollars.
+    synonyms: [low income (income <= 40000), poor, earnings, salary]
+  - name: hba1c
+    type: DOUBLE
+    description: Latest HbA1c lab result before therapy start, in percent (average blood sugar over ~3 months).
+    synonyms: [a1c, blood sugar control, poorly controlled diabetes (hba1c >= 8)]
+  - name: bmi
+    type: DOUBLE
+    description: Latest body mass index before therapy start (kg/m2).
+    synonyms: [obese (bmi >= 30), severely obese (bmi >= 35), weight]
+  - name: systolic_bp
+    type: DOUBLE
+    description: Latest systolic blood pressure before therapy start (mmHg).
+    synonyms: [blood pressure, hypertension (systolic_bp >= 140)]
+  - name: other_medications
+    type: INTEGER
+    description: Number of other medicines active at therapy start (polypharmacy).
+    synonyms: [polypharmacy, number of drugs, many medications]
+  - name: on_insulin
+    type: INTEGER
+    description: 1 if the patient was on insulin at therapy start, else 0.
+    values: [0, 1]
+  - name: socially_isolated
+    type: INTEGER
+    description: 1 if the patient had an active social isolation finding at therapy start, else 0.
+    values: [0, 1]
+    synonyms: [lonely, social isolation, lives alone]
+  - name: visits_last_year
+    type: INTEGER
+    description: Number of healthcare visits in the 365 days before therapy start.
+  - name: er_visits_last_year
+    type: INTEGER
+    description: Number of emergency or urgent-care visits in the 365 days before therapy start.
+    synonyms: [emergency visits, ER visits, hospital emergency]
+  - name: pdc
+    type: DOUBLE
+    description: Proportion of Days Covered in the first year (0 to 1) = share of days with medicine available.
+    synonyms: [adherence, medication possession, days covered]
+  - name: is_adherent
+    type: BOOLEAN
+    description: TRUE if pdc >= 0.8 (industry standard for adherent).
+    synonyms: [adherent, compliant, non-adherent (is_adherent = FALSE)]
+  - name: outcome_365
+    type: VARCHAR
+    description: What happened in the first 365 days of therapy.
+    values: ['persisted', 'discontinued', 'censored_death', 'censored_cutoff']
+    synonyms: [stopped = 'discontinued', quit = 'discontinued', dropped out = 'discontinued', stayed on = 'persisted']
+  - name: persistence_days
+    type: INTEGER
+    description: Days the patient stayed on therapy within the first year (max 365).
+    synonyms: [time on therapy, how long they stayed]
+  - name: risk_score
+    type: FLOAT
+    description: Model-predicted probability (0 to 1) that the patient discontinues within 365 days.
+    synonyms: [risk, predicted risk, probability of stopping]
+  - name: risk_tier
+    type: VARCHAR
+    description: Risk group from the model. High = top 20% of risk scores, Medium = next 30%, Low = rest.
+    values: ['High', 'Medium', 'Low']
+    synonyms: [high risk = 'High', at-risk]
+  - name: top_risk_factors
+    type: VARCHAR
+    description: Comma-separated list of up to 3 features that most increased this patient's risk (from SHAP).
+  - name: model_version
+    type: VARCHAR
+    description: Version of the registered ML model that produced the risk score.

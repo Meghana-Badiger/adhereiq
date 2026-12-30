@@ -1,4 +1,8 @@
 # Databricks notebook source
+# /// script
+# [tool.databricks.environment]
+# environment_version = "6"
+# ///
 # MAGIC %md
 # MAGIC # Batch scoring: GLP-1 discontinuation risk
 # MAGIC Loads the **@champion** model from Unity Catalog, scores every patient in the feature table,

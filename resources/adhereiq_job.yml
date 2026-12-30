@@ -47,6 +47,12 @@ resources:
             catalog: ${var.catalog}
             schema: gold
 
+        - task_key: ml_score                 # score every patient with the @champion model
+          depends_on:
+            - task_key: gold_dbt             # needs fresh Gold features
+          notebook_task:
+            notebook_path: ../src/ml/batch_score.py
+
       environments:                          # Python packages for the serverless dbt task
         - environment_key: dbt_env
           spec:

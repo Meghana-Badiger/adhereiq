@@ -259,6 +259,13 @@ h1, h2, h3 {letter-spacing: -0.03em;}
 
 def inject_css() -> None:
     st.html(CSS)
+    # Second safety net (no JavaScript needed): if Streamlit reports a light theme, switch the tokens.
+    try:
+        if st.context.theme.type == "light":
+            light = CSS[CSS.index('html[data-aiq-theme="light"] {') + 31:]
+            st.html("<style>:root {" + light[:light.index("}")] + "}</style>")
+    except Exception:
+        pass
 
 
 def _e(text) -> str:
@@ -313,23 +320,42 @@ def tier_badge(tier: str) -> str:
 THEME_JS = """
 <script>
 (function () {
-  const doc = window.parent && window.parent.document ? window.parent.document : document;
-  function lum(rgb) { const m = rgb.match(/\\d+/g); if (!m) return 0; const [r, g, b] = m.map(Number); return (0.299*r + 0.587*g + 0.114*b) / 255; }
+  // On streamlit.app the page sits inside a cross-origin iframe: never touch window.parent.
+  const doc = document;
+  function lum(rgb) { const m = (rgb || '').match(/[\\d.]+/g); if (!m) return 0; return (0.299*m[0] + 0.587*m[1] + 0.114*m[2]) / 255; }
   function sync() {
-    const app = doc.querySelector('.stApp'); if (!app) return;
-    const light = lum(getComputedStyle(app).backgroundColor) > 0.5;
-    doc.documentElement.setAttribute('data-aiq-theme', light ? 'light' : 'dark');
-    doc.querySelectorAll('.aiq-switch button').forEach(b => b.classList.toggle('on', (b.dataset.mode === 'Light') === light));
+    try {
+      const app = doc.querySelector('.stApp'); if (!app) return;
+      const light = lum(getComputedStyle(app).backgroundColor) > 0.5;
+      doc.documentElement.setAttribute('data-aiq-theme', light ? 'light' : 'dark');
+      doc.querySelectorAll('.aiq-switch button').forEach(function (b) {
+        b.classList.toggle('on', (b.dataset.mode === 'Light') === light);
+        b.onclick = function () { setTheme(b.dataset.mode); };
+      });
+    } catch (e) { console.log('aiq theme sync', e); }
+  }
+  function key(p) { return 'stActiveTheme-' + p + '-v2'; }
+  // Default = Dark: on a visitor's first visit (no choice made yet) switch to Dark once.
+  try {
+    const ls = window.localStorage, saved = ls.getItem(key(window.location.pathname));
+    if (!ls.getItem('aiq-theme-chosen') && (!saved || saved === '"System"')) {
+      ls.setItem('aiq-theme-chosen', 'default');
+      setTheme('Dark', true);
+      return;
+    }
+  } catch (e) {}
+  function setTheme(mode, isDefault) {
+    if (!isDefault) { try { window.localStorage.setItem('aiq-theme-chosen', 'user'); } catch (e) {} }
+    // Streamlit remembers the theme per URL path, so save it for this app's base path and every page.
+    const path = window.location.pathname;
+    const base = path.replace(/(overview|explorer|about)\\/?$/, '');
+    [path, base, base + 'overview', base + 'explorer', base + 'about'].forEach(function (p) {
+      try { window.localStorage.setItem(key(p), JSON.stringify(mode)); } catch (e) {}
+    });
+    window.location.reload();
   }
   if (!window.__aiqTheme) { window.__aiqTheme = true; setInterval(sync, 400); }
   sync();
-  window.aiqSetTheme = function (mode) {
-    const ls = window.localStorage;
-    const paths = new Set([window.location.pathname, '/', '/overview', '/explorer', '/about']);
-    paths.forEach(p => ls.setItem('stActiveTheme-' + p + '-v2', JSON.stringify(mode)));
-    window.location.reload();
-  };
-  doc.querySelectorAll('.aiq-switch button').forEach(b => { b.onclick = () => window.aiqSetTheme(b.dataset.mode); });
 })();
 </script>
 """

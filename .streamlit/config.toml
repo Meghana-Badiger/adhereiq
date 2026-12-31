@@ -1,0 +1,43 @@
+# Two themes that match the portfolio site (meghana-badiger.github.io). Visitors switch with the
+# Dark / Light toggle in the sidebar (or Settings in the top-right menu).
+[theme]
+font = "Geist:https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap"
+headingFont = "Geist:https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap"
+codeFont = "Geist Mono:https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&display=swap"
+baseRadius = "14px"
+showWidgetBorder = true
+chartCategoricalColors = ["#E76624", "#338CED", "#00A888", "#D28E05", "#9887EF", "#EB6263"]
+
+[theme.dark]
+primaryColor = "#FFA41B"
+backgroundColor = "#0A0A0B"
+secondaryBackgroundColor = "#121214"
+textColor = "#EDEDEE"
+linkColor = "#FFA41B"
+borderColor = "#232327"
+
+[theme.dark.sidebar]
+backgroundColor = "#0E0E10"
+secondaryBackgroundColor = "#161619"
+textColor = "#EDEDEE"
+borderColor = "#1F1F23"
+
+[theme.light]
+primaryColor = "#E07B00"
+backgroundColor = "#F5F4F0"
+secondaryBackgroundColor = "#EFEDE8"
+textColor = "#141416"
+linkColor = "#B86200"
+borderColor = "#E0DDD6"
+
+[theme.light.sidebar]
+backgroundColor = "#EFEDE8"
+secondaryBackgroundColor = "#E7E4DD"
+textColor = "#141416"
+borderColor = "#DEDAD2"
+
+[server]
+headless = true
+
+[browser]
+gatherUsageStats = false

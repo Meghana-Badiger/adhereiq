@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -62,6 +63,8 @@ class SQLResult:
     columns_used: list[str] = field(default_factory=list)
     attempts: int = 0
     model: str | None = None
+    trace: list[dict] = field(default_factory=list)       # step-by-step log for the UI ("show your work")
+    retrieval: list[dict] = field(default_factory=list)   # columns found + how (keyword / meaning score)
 
 
 def load_keywords(path: Path = DICTIONARY_PATH) -> dict[str, set[str]]:
@@ -139,15 +142,19 @@ class TextToSQL:
 
     def retrieve(self, question: str, k: int = TOP_K) -> list[str]:
         """Hybrid search: keyword hits first, then the closest columns by meaning (cosine), up to k."""
+        return [r["column"] for r in self.retrieve_scored(question, k)]
+
+    def retrieve_scored(self, question: str, k: int = TOP_K) -> list[dict]:
+        """Same as retrieve(), but also says HOW each column was found and its cosine similarity."""
         q = self._embed([question], "RETRIEVAL_QUERY")[0]
-        scores = self.doc_vectors @ q
-        by_meaning = [self.names[i] for i in np.argsort(-scores)]
-        chosen = self.keyword_matches(question)
-        for name in by_meaning:
+        scores = dict(zip(self.names, (self.doc_vectors @ q).tolist()))
+        keyword = self.keyword_matches(question)
+        chosen = [{"column": c, "how": "keyword", "score": scores[c]} for c in keyword]
+        for name in sorted(scores, key=scores.get, reverse=True):
             if len(chosen) >= k:
                 break
-            if name not in chosen:
-                chosen.append(name)
+            if name not in keyword:
+                chosen.append({"column": name, "how": "meaning", "score": scores[name]})
         return chosen
 
     # ---------- generation ----------
@@ -164,28 +171,48 @@ class TextToSQL:
         return prompt
 
     # ---------- main entry ----------
-    def ask(self, question: str) -> SQLResult:
+    def ask(self, question: str, on_step=None) -> SQLResult:
+        """Answer a question. on_step(name, detail) is called live after each stage (for the UI)."""
         result = SQLResult(question=question)
-        result.columns_used = self.retrieve(question)
+
+        def log(step: str, detail: str, started: float, ok: bool = True) -> None:
+            entry = {"step": step, "detail": detail, "ms": round(1000 * (time.time() - started)), "ok": ok}
+            result.trace.append(entry)
+            if on_step:
+                on_step(entry)
+
+        t = time.time()
+        result.retrieval = self.retrieve_scored(question)
+        result.columns_used = [r["column"] for r in result.retrieval]
+        n_kw = sum(r["how"] == "keyword" for r in result.retrieval)
+        log("retrieve", f"{len(result.columns_used)} relevant columns ({n_kw} by keyword, "
+                        f"{len(result.columns_used) - n_kw} by meaning)", t)
         feedback = None
         for attempt in range(1, MAX_ATTEMPTS + 1):
             result.attempts = attempt
+            t = time.time()
             raw = clean_sql(self._generate(self._prompt(question, result.columns_used, feedback)))
+            log("generate", f"{self.model} wrote the SQL" + (" (self-correction)" if attempt > 1 else ""), t)
             if raw.upper() == "CANNOT_ANSWER":
                 result.error = "This question can't be answered from the cohort data."
+                log("guard", "the model said the data can't answer this, so nothing was run", time.time(), ok=False)
                 return result
+            t = time.time()
             try:
                 result.sql = validate_sql(raw, self.allowed_columns)
-                result.data = self.con.execute(result.sql).df()
+                log("guard", "passed: read-only · single statement · allowed table · real columns · row limit", t)
+                t = time.time()
+                result.data = self.con.cursor().execute(result.sql).df()   # cursor = thread-safe (web app)
+                log("run", f"{len(result.data):,} row(s) from a locked, read-only DuckDB", t)
                 result.error = None
                 result.model = self.model
                 return result
             except (UnsafeSQLError, duckdb.Error) as e:
                 # Self-correction: show the model its SQL and the error, then try again.
+                log("guard" if isinstance(e, UnsafeSQLError) else "run", f"rejected: {e}", t, ok=False)
                 result.sql, result.error = raw, str(e)
                 feedback = f"Your previous SQL was rejected.\nSQL: {raw}\nError: {e}"
         return result
-
 
 if __name__ == "__main__":
     question = " ".join(sys.argv[1:]) or "How many patients are in each risk tier?"

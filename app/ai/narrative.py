@@ -133,9 +133,12 @@ def template_narrative(facts: dict[str, str]) -> str:
             f"BMI {facts['BMI']}, socially isolated: {facts['socially isolated']}.")
 
 
-def explain(row: pd.Series, client=None, models: list[str] | None = None) -> Narrative:
+def explain(row: pd.Series, client=None, models: list[str] | None = None,
+            use_llm: bool = True) -> Narrative:
     facts = patient_facts(row)
     note = None
+    if not use_llm:
+        return Narrative(row["patient_id"], f"{template_narrative(facts)}\n\n{DISCLAIMER}", "template")
     try:
         client = client or make_client()
         text, model = generate(client, models or model_chain(), PROMPT.format(facts=facts_text(facts)), 0.2)

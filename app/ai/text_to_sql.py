@@ -21,8 +21,8 @@ import duckdb
 import numpy as np
 import pandas as pd
 import yaml
-from dotenv import load_dotenv
 
+from ai.llm import QuotaExhausted, generate, make_client, model_chain  # noqa: F401
 from ai.sql_guard import DICTIONARY_PATH, UnsafeSQLError, load_allowed_columns, validate_sql
 
 APP_DIR = Path(__file__).resolve().parents[1]
@@ -31,7 +31,6 @@ TOP_K = 8            # how many column descriptions to send to the LLM
 MAX_ATTEMPTS = 2     # first try + one self-correction
 EMBED_DIM = 768
 
-load_dotenv(APP_DIR.parent / ".env")
 
 SYSTEM_PROMPT = """You translate questions about a SYNTHETIC patient cohort into ONE DuckDB SQL query.
 Rules:
@@ -52,10 +51,6 @@ SQL: SELECT ROUND(100.0 * COUNT(*) FILTER (WHERE outcome_365 = 'discontinued') /
 
 Question: Average PDC by risk tier
 SQL: SELECT risk_tier, ROUND(AVG(pdc), 3) AS avg_pdc, COUNT(*) AS patients FROM patients GROUP BY risk_tier ORDER BY avg_pdc"""
-
-
-class QuotaExhausted(RuntimeError):
-    """Every configured model returned 429 (quota) or 404 (unknown model)."""
 
 
 @dataclass
@@ -113,18 +108,8 @@ def connect(path: Path = DATA_PATH) -> duckdb.DuckDBPyConnection:
 class TextToSQL:
     def __init__(self, client=None, model: str | None = None, embed_model: str | None = None,
                  con: duckdb.DuckDBPyConnection | None = None):
-        if client is None:
-            from google import genai
-            from google.genai import types
-            api_key = os.getenv("GEMINI_API_KEY")
-            if not api_key:
-                raise RuntimeError("GEMINI_API_KEY is missing. Put it in the .env file at the repo root.")
-            # v1beta: the API version that supports system instructions.
-            client = genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1beta"))
-        self.client = client
-        # One or more models, comma-separated. Each free-tier model has its OWN daily quota,
-        # so when one is used up (HTTP 429) we fall back to the next.
-        self.models = [m.strip() for m in (model or os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")).split(",") if m.strip()]
+        self.client = client or make_client()
+        self.models = model_chain(model)
         self.model = self.models[0]
         self.embed_model = embed_model or os.getenv("GEMINI_EMBED_MODEL", "gemini-embedding-001")
         self.con = con or connect()
@@ -167,24 +152,9 @@ class TextToSQL:
 
     # ---------- generation ----------
     def _generate(self, prompt: str) -> str:
-        """Call the LLM. Rules go inside the prompt, so any model (Gemini or Gemma) works.
-        On quota exhausted (429) or unknown model (404), try the next model in the list."""
-        from google.genai import types
-        last_error = None
-        for model in self.models:
-            try:
-                resp = self.client.models.generate_content(
-                    model=model,
-                    contents=f"{SYSTEM_PROMPT}\n\n{prompt}",
-                    config=types.GenerateContentConfig(temperature=0),
-                )
-                self.model = model
-                return resp.text or ""
-            except Exception as e:
-                if getattr(e, "code", None) not in (404, 429):
-                    raise
-                last_error = e
-        raise QuotaExhausted(f"All models unavailable or out of quota: {self.models}") from last_error
+        """Rules go inside the prompt (works for Gemini and Gemma); falls back across models."""
+        text, self.model = generate(self.client, self.models, f"{SYSTEM_PROMPT}\n\n{prompt}")
+        return text
 
     def _prompt(self, question: str, columns: list[str], feedback: str | None) -> str:
         lines = "\n".join(f"- {self.docs[c]}" for c in columns)

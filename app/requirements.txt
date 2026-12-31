@@ -2,6 +2,7 @@
 google-genai>=1.0        # Gemini API SDK
 duckdb>=1.0              # in-process SQL over the Parquet snapshot
 sqlglot>=25.0            # SQL parser used for guardrails
+pyyaml>=6.0              # read the data dictionary
 pandas>=2.0
 pyarrow>=15.0            # Parquet support
 numpy>=1.26              # vector maths for embeddings (RAG)

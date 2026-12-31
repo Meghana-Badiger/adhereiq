@@ -32,7 +32,9 @@ FACTOR_LABELS = {
     "n_active_meds": "number of other medicines", "n_active_conditions": "number of active conditions",
     "has_social_isolation": "social isolation", "on_insulin": "insulin use",
     "n_visits_365d": "healthcare visits in the past year", "n_er_visits_365d": "emergency visits in the past year",
+    "days_since_last_hba1c": "time since the last HbA1c test",
 }
+MISSING = "not recorded"
 
 # Words that would turn an explanation into medical advice.
 ADVICE_PATTERN = re.compile(
@@ -66,6 +68,8 @@ class Narrative:
 
 
 def _fmt(value) -> str:
+    if value is None or pd.isna(value):
+        return MISSING                       # e.g. no valid HbA1c before therapy start
     if isinstance(value, float):
         return f"{value:g}"
     return str(value)
@@ -74,8 +78,12 @@ def _fmt(value) -> str:
 def patient_facts(row: pd.Series) -> dict[str, str]:
     """Baseline facts only. Outcomes (pdc, outcome_365, persistence_days) are NOT used:
     they happen after the prediction and would leak the future."""
-    drivers = [FACTOR_LABELS.get(f.strip(), f.strip().replace("_", " "))
-               for f in str(row["top_risk_factors"]).split(",") if f.strip()]
+    drivers = []
+    for f in (x.strip() for x in str(row["top_risk_factors"]).split(",") if x.strip()):
+        label = FACTOR_LABELS.get(f, f.replace("_", " "))
+        if f == "latest_hba1c" and pd.isna(row["hba1c"]):
+            label = "no valid HbA1c result on record"   # missing value itself drives the score
+        drivers.append(label)
     return {
         "risk tier": f"{row['risk_tier']} ({TIER_MEANING.get(row['risk_tier'], '')})",
         "risk score (probability of stopping within 1 year)": f"{row['risk_score']:.2f}",
@@ -121,7 +129,7 @@ def template_narrative(facts: dict[str, str]) -> str:
     return (f"This patient is in the {tier} risk tier ({meaning} with a score of "
             f"{facts['risk score (probability of stopping within 1 year)']}. "
             f"The model's main drivers for this patient are: {facts['top model drivers']}. "
-            f"Profile: age {facts['age']}, {facts['sex']}, HbA1c {facts['HbA1c (%)']}%, "
+            f"Profile: age {facts['age']}, {facts['sex']}, HbA1c {facts['HbA1c (%)'] + ('' if facts['HbA1c (%)'] == MISSING else '%')}, "
             f"BMI {facts['BMI']}, socially isolated: {facts['socially isolated']}.")
 
 

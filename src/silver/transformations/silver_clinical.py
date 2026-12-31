@@ -62,6 +62,12 @@ def conditions():
 @dlt.expect_or_drop("observation_code_present", "observation_code IS NOT NULL")
 @dlt.expect_or_drop("observed_at_valid", "observed_ts IS NOT NULL")
 @dlt.expect("numeric_value_parsed", "value_type <> 'numeric' OR value_numeric IS NOT NULL")  # warn only
+# Clinical plausibility: drop lab/vital values that are physically impossible (simulator artefacts).
+# HbA1c (4548-4) 4-20 %, BMI (39156-5) 10-80 kg/m2, systolic BP (8480-6) 60-260 mmHg.
+# Bronze keeps the original rows; DLT metrics record how many rows each rule dropped.
+@dlt.expect_or_drop("hba1c_plausible", "observation_code <> '4548-4' OR value_numeric BETWEEN 4 AND 20")
+@dlt.expect_or_drop("bmi_plausible", "observation_code <> '39156-5' OR value_numeric BETWEEN 10 AND 80")
+@dlt.expect_or_drop("systolic_bp_plausible", "observation_code <> '8480-6' OR value_numeric BETWEEN 60 AND 260")
 def observations():
     return (
         spark.read.table("adhereiq.bronze.observations")

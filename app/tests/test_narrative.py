@@ -54,3 +54,12 @@ def test_template_uses_only_facts():
     n = explain(ROW, client=fake_client(error=RuntimeError()), models=["fake"])
     body = n.text.replace(DISCLAIMER, "")
     assert check_narrative(body, FACTS) is None
+
+
+def test_missing_hba1c_is_described_not_invented():
+    cohort = pd.read_parquet(DATA_PATH)
+    row = cohort[cohort["hba1c"].isna()].iloc[0]
+    facts = patient_facts(row)
+    assert facts["HbA1c (%)"] == "not recorded"
+    n = explain(row, client=fake_client(error=RuntimeError()), models=["fake"])
+    assert "nan" not in n.text.lower() and "None" not in n.text

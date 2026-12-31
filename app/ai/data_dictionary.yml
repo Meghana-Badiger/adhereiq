@@ -16,7 +16,7 @@ columns:
   - name: age
     type: INTEGER
     description: Age in years at therapy start.
-    synonyms: [years old, elderly (age >= 65), older adults]
+    synonyms: [years old, elderly, older adults, senior]
   - name: gender
     type: VARCHAR
     description: Sex of the patient.

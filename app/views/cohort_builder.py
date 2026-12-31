@@ -161,7 +161,7 @@ def show_answer(msg: dict, idx: int) -> None:
         st.html(f'<div class="ans-head">{headline(data)}</div>')
     total_ms = sum(t["ms"] for t in r["trace"])
     st.html('<div class="meta-row">'
-            + (f'<span class="cache">⚡ instant · cached answer · 0 AI calls</span>' if msg.get("cached") else f'<span>answered in {total_ms / 1000:.1f} s</span>')
+            + ('<span class="cache">⚡ instant · cached answer · 0 AI calls</span>' if msg.get("cached") else f'<span>answered in {total_ms / 1000:.1f} s</span>')
             + f'<span>model {html.escape(str(r["model"]))}</span><span>{len(r["retrieval"])} columns retrieved</span>'
             + f'<span>{len(r["trace"])} steps · {r["attempts"]} attempt{"s" if r["attempts"] > 1 else ""}</span></div>')
     c = chart(data)

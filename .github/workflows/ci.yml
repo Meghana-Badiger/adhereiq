@@ -1,0 +1,87 @@
+# Continuous integration: runs on every push and pull request to main.
+# No secrets are needed: AI tests use a fake Gemini client, dbt only parses (no warehouse connection).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:          # "Run workflow" button in the Actions tab
+
+concurrency:                  # a newer push cancels an older run of the same branch
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: App · lint + tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: app/requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r app/requirements.txt ruff
+
+      - name: Lint (ruff)
+        run: ruff check app src --output-format github
+
+      - name: Unit tests (pytest)
+        run: python -m pytest -v --junitxml=pytest-report.xml
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pytest-report
+          path: pytest-report.xml
+
+  dbt:
+    name: dbt · parse
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: adhereiq_dbt
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dbt (same versions as local)
+        run: pip install "dbt-core==1.12.8" "dbt-databricks==1.13.2"
+
+      - name: Placeholder profile (parse never connects to Databricks)
+        run: |
+          mkdir -p ~/.dbt
+          cat > ~/.dbt/profiles.yml <<'YAML'
+          adhereiq_dbt:
+            target: ci
+            outputs:
+              ci:
+                type: databricks
+                host: ci-placeholder.cloud.databricks.com
+                http_path: /sql/1.0/warehouses/ci-placeholder
+                token: ci-placeholder-not-a-secret
+                catalog: adhereiq
+                schema: gold
+                threads: 1
+          YAML
+
+      - name: dbt parse (models, refs, tests, macros compile)
+        run: dbt parse --no-partial-parse

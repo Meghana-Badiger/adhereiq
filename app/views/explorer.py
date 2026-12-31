@@ -6,8 +6,19 @@ import pandas as pd
 import streamlit as st
 
 from ai.narrative import explain
-from core import (FAINT, MUTED, TIER_COLOR, TIER_ORDER, ai_budget_left, ai_enabled, hero, load_cohort, section,
-                  spend_ai_call, tier_badge)
+from core import (
+    FAINT,
+    MUTED,
+    TIER_COLOR,
+    TIER_ORDER,
+    ai_budget_left,
+    ai_enabled,
+    hero,
+    load_cohort,
+    section,
+    spend_ai_call,
+    tier_badge,
+)
 
 df = load_cohort()
 

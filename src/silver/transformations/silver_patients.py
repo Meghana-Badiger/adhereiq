@@ -1,6 +1,7 @@
 # Silver: cleaned, typed patients
-import dlt                                   # Lakeflow Declarative Pipelines API
+import dlt  # Lakeflow Declarative Pipelines API
 from pyspark.sql import functions as F
+
 
 @dlt.table(
     name="patients",                          # creates adhereiq.silver.patients

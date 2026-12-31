@@ -18,7 +18,9 @@ dbutils.library.restartPython()   # reload Python so the new libraries are impor
 
 # COMMAND ----------
 
-import mlflow, numpy as np, pandas as pd, shap
+import mlflow
+import numpy as np
+import shap
 from mlflow import MlflowClient
 from pyspark.sql import functions as F
 

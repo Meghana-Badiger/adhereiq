@@ -3,7 +3,19 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from core import ACCENT, FAINT, MUTED, TIER_COLORS, TIER_ORDER, hero, insight, kaplan_meier, kpi_cards, load_cohort, section
+from core import (
+    ACCENT,
+    FAINT,
+    MUTED,
+    TIER_COLORS,
+    TIER_ORDER,
+    hero,
+    insight,
+    kaplan_meier,
+    kpi_cards,
+    load_cohort,
+    section,
+)
 
 df = load_cohort()
 overall = df["stopped"].mean()

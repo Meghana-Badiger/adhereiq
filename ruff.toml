@@ -1,0 +1,18 @@
+# Lint settings (used locally and in GitHub Actions)
+target-version = "py312"
+line-length = 120
+extend-exclude = ["adhereiq_dbt", "synthea", ".databricks", "*.ipynb"]  # notebooks are edited in Databricks
+
+# Databricks notebooks/pipelines get these objects from the runtime
+builtins = ["spark", "dbutils", "display"]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]
+ignore = ["B008", "B905"]
+
+[lint.per-file-ignores]
+# Databricks notebook-style .py files install packages (%pip) before importing
+"src/**/*.py" = ["E402"]
+
+[lint.isort]
+known-first-party = ["ai", "core"]

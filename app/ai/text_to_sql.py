@@ -54,6 +54,10 @@ Question: Average PDC by risk tier
 SQL: SELECT risk_tier, ROUND(AVG(pdc), 3) AS avg_pdc, COUNT(*) AS patients FROM patients GROUP BY risk_tier ORDER BY avg_pdc"""
 
 
+class QuotaExhausted(RuntimeError):
+    """Every configured model returned 429 (quota) or 404 (unknown model)."""
+
+
 @dataclass
 class SQLResult:
     question: str
@@ -62,6 +66,7 @@ class SQLResult:
     error: str | None = None
     columns_used: list[str] = field(default_factory=list)
     attempts: int = 0
+    model: str | None = None
 
 
 def load_keywords(path: Path = DICTIONARY_PATH) -> dict[str, set[str]]:
@@ -117,7 +122,10 @@ class TextToSQL:
             # v1beta: the API version that supports system instructions.
             client = genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version="v1beta"))
         self.client = client
-        self.model = model or os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
+        # One or more models, comma-separated. Each free-tier model has its OWN daily quota,
+        # so when one is used up (HTTP 429) we fall back to the next.
+        self.models = [m.strip() for m in (model or os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")).split(",") if m.strip()]
+        self.model = self.models[0]
         self.embed_model = embed_model or os.getenv("GEMINI_EMBED_MODEL", "gemini-embedding-001")
         self.con = con or connect()
         self.allowed_columns = load_allowed_columns()
@@ -159,13 +167,24 @@ class TextToSQL:
 
     # ---------- generation ----------
     def _generate(self, prompt: str) -> str:
+        """Call the LLM. Rules go inside the prompt, so any model (Gemini or Gemma) works.
+        On quota exhausted (429) or unknown model (404), try the next model in the list."""
         from google.genai import types
-        resp = self.client.models.generate_content(
-            model=self.model,
-            contents=prompt,
-            config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, temperature=0),
-        )
-        return resp.text or ""
+        last_error = None
+        for model in self.models:
+            try:
+                resp = self.client.models.generate_content(
+                    model=model,
+                    contents=f"{SYSTEM_PROMPT}\n\n{prompt}",
+                    config=types.GenerateContentConfig(temperature=0),
+                )
+                self.model = model
+                return resp.text or ""
+            except Exception as e:
+                if getattr(e, "code", None) not in (404, 429):
+                    raise
+                last_error = e
+        raise QuotaExhausted(f"All models unavailable or out of quota: {self.models}") from last_error
 
     def _prompt(self, question: str, columns: list[str], feedback: str | None) -> str:
         lines = "\n".join(f"- {self.docs[c]}" for c in columns)
@@ -189,6 +208,7 @@ class TextToSQL:
                 result.sql = validate_sql(raw, self.allowed_columns)
                 result.data = self.con.execute(result.sql).df()
                 result.error = None
+                result.model = self.model
                 return result
             except (UnsafeSQLError, duckdb.Error) as e:
                 # Self-correction: show the model its SQL and the error, then try again.
@@ -203,5 +223,6 @@ if __name__ == "__main__":
     print(f"Question : {r.question}")
     print(f"Columns  : {', '.join(r.columns_used)}")
     print(f"Attempts : {r.attempts}")
+    print(f"Model    : {r.model}")
     print(f"SQL      : {r.sql}")
     print(r.data.to_string(index=False) if r.error is None else f"ERROR    : {r.error}")

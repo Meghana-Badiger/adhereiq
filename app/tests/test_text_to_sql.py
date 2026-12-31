@@ -76,3 +76,21 @@ def test_keyword_search_finds_gender_for_women():
     t2s, _ = make([])
     cols = t2s.retrieve("How many women over 65 stopped therapy?")
     assert {"gender", "outcome_365"} <= set(cols) and len(cols) >= 8
+
+
+def test_falls_back_to_next_model_on_quota():
+    class Quota(Exception):
+        code = 429
+
+    t2s, models = make(["SELECT COUNT(*) AS n FROM patients"])
+    t2s.models = ["model-a", "model-b"]
+    real = models.generate_content
+
+    def generate(model, contents, config):
+        if model == "model-a":
+            raise Quota("daily limit")
+        return real(model, contents, config)
+
+    models.generate_content = generate
+    r = t2s.ask("how many patients")
+    assert r.error is None and r.model == "model-b"
